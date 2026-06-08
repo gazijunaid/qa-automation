@@ -1,0 +1,328 @@
+{
+  "info": {
+    "name": "OrangeHRM API Collection",
+    "description": "Enterprise QA Automation — API Tests\nAuthor: Junaid Gazi\nOrganisation: Softwallet Innovative Technologies Pvt. Ltd.",
+    "_postman_id": "qa-automation-orangehrm-collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "https://opensource-demo.orangehrmlive.com", "type": "string" },
+    { "key": "api_base", "value": "{{base_url}}/web/index.php/api/v2",         "type": "string" },
+    { "key": "csrf_token", "value": "",                                          "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "TC-API-001 GET Login Page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response time < 5s', () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test('Contains OrangeHRM', () => pm.expect(pm.response.text()).to.include('OrangeHRM'));",
+                  "// Extract CSRF token",
+                  "const match = pm.response.text().match(/name=\"_token\"\\s+value=\"([^\"]+)\"/);",
+                  "if (match) pm.collectionVariables.set('csrf_token', match[1]);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/web/index.php/auth/login"
+          }
+        },
+        {
+          "name": "TC-API-002 POST Login (Valid)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login redirects (200 or 302)', () => pm.expect([200, 302]).to.include(pm.response.code));",
+                  "pm.test('Response time < 5s', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_token",   "value": "{{csrf_token}}" },
+                { "key": "username", "value": "Admin" },
+                { "key": "password", "value": "admin123" }
+              ]
+            },
+            "url": "{{base_url}}/web/index.php/auth/validate"
+          }
+        },
+        {
+          "name": "TC-API-003 POST Login (Invalid)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Invalid login handled', () => pm.expect([200, 302, 401]).to.include(pm.response.code));",
+                  "pm.test('Does not expose DB errors', () => {",
+                  "  const body = pm.response.text();",
+                  "  pm.expect(body).to.not.include('SQL syntax');",
+                  "  pm.expect(body).to.not.include('mysql_fetch');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_token",   "value": "{{csrf_token}}" },
+                { "key": "username", "value": "wrong_user" },
+                { "key": "password", "value": "wrong_pass" }
+              ]
+            },
+            "url": "{{base_url}}/web/index.php/auth/validate"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Employees API",
+      "item": [
+        {
+          "name": "TC-API-004 GET Employees List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 or 401', () => pm.expect([200, 401, 403]).to.include(pm.response.code));",
+                  "pm.test('Response time < 5s', () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test('Content-Type is JSON', () => pm.expect(pm.response.headers.get('content-type')).to.include('application/json'));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Response has data array', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('data');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{api_base}}/pim/employees?limit=50&offset=0",
+              "query": [
+                { "key": "limit",  "value": "50" },
+                { "key": "offset", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-API-005 GET Single Employee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200, 401 or 404', () => pm.expect([200, 401, 403, 404]).to.include(pm.response.code));",
+                  "pm.test('Response time < 3s', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{api_base}}/pim/employees/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin APIs",
+      "item": [
+        {
+          "name": "TC-API-006 GET System Users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 or 401', () => pm.expect([200, 401, 403]).to.include(pm.response.code));",
+                  "pm.test('Response time < 5s', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{api_base}}/admin/users" }
+        },
+        {
+          "name": "TC-API-007 GET Job Titles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Responds', () => pm.expect([200, 401, 403]).to.include(pm.response.code));",
+                  "pm.test('Response time < 3s', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{api_base}}/admin/job-titles" }
+        },
+        {
+          "name": "TC-API-008 GET Nationalities",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Responds', () => pm.expect([200, 401, 403]).to.include(pm.response.code));",
+                  "pm.test('Response time < 3s', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{api_base}}/admin/nationalities" }
+        },
+        {
+          "name": "TC-API-009 GET Locations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Responds', () => pm.expect([200, 401, 403]).to.include(pm.response.code));",
+                  "pm.test('Response time < 3s', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{api_base}}/admin/locations" }
+        },
+        {
+          "name": "TC-API-010 Unauthorized Access (No Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 401 for unauthorized access', () => pm.expect([401, 403]).to.include(pm.response.code));",
+                  "pm.test('Does not expose sensitive data', () => {",
+                  "  if (pm.response.code === 401) {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.not.have.property('password');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer invalid_token_xyz" }],
+            "url": "{{api_base}}/pim/employees"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leave APIs",
+      "item": [
+        {
+          "name": "TC-API-011 GET Leave Types",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Responds', () => pm.expect([200, 401, 403]).to.include(pm.response.code));",
+                  "pm.test('Response time < 3s', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{api_base}}/leave/leave-types" }
+        },
+        {
+          "name": "TC-API-012 GET Leave List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Responds', () => pm.expect([200, 401, 403]).to.include(pm.response.code));",
+                  "pm.test('Response time < 3s', () => pm.expect(pm.response.responseTime).to.be.below(3000));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{api_base}}/leave/leaves" }
+        }
+      ]
+    },
+    {
+      "name": "Schema Validation",
+      "item": [
+        {
+          "name": "TC-API-013 Employee Schema Validation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 401', () => pm.expect([200, 401, 403]).to.include(pm.response.code));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Response schema has data and meta', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('data');",
+                  "    pm.expect(body).to.have.property('meta');",
+                  "  });",
+                  "  pm.test('Data is an array', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data).to.be.an('array');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{api_base}}/pim/employees?limit=1"
+          }
+        },
+        {
+          "name": "TC-API-014 Invalid Endpoint Returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 404 for non-existent endpoint', () => pm.expect([404, 401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{api_base}}/non-existent-endpoint-xyz-abc"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────
+# Enterprise QA Automation — Docker Compose
+# Author: Junaid Gazi | Softwallet Innovative Technologies
+# ─────────────────────────────────────────────────────────────────
+#
+# Usage:
+#   docker-compose up --build              # run all tests
+#   docker-compose run qa-ui               # UI tests only
+#   docker-compose run qa-api              # API tests only
+#   docker-compose run qa-security         # Security tests only
+#   docker-compose run qa-newman           # Postman/Newman tests
+#
+
+services:
+
+  # ── Full test suite ────────────────────────────────────────────
+  qa-automation:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: qa-automation-full
+    environment:
+      - BASE_URL=${BASE_URL:-https://opensource-demo.orangehrmlive.com}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-Admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - CI=true
+    volumes:
+      - ./reports:/app/reports
+      - ./allure-results:/app/allure-results
+      - ./playwright-report:/app/playwright-report
+      - ./test-results:/app/test-results
+    command: >
+      npx playwright test
+      --reporter=html,allure-playwright,list,junit
+    networks:
+      - qa-network
+
+  # ── UI tests only ──────────────────────────────────────────────
+  qa-ui:
+    build: .
+    container_name: qa-ui-tests
+    environment:
+      - BASE_URL=${BASE_URL:-https://opensource-demo.orangehrmlive.com}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-Admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - CI=true
+    volumes:
+      - ./reports:/app/reports
+      - ./allure-results:/app/allure-results
+      - ./test-results:/app/test-results
+    command: npx playwright test tests/ui/ --reporter=html,list
+    networks:
+      - qa-network
+
+  # ── API tests only ─────────────────────────────────────────────
+  qa-api:
+    build: .
+    container_name: qa-api-tests
+    environment:
+      - BASE_URL=${BASE_URL:-https://opensource-demo.orangehrmlive.com}
+      - CI=true
+    volumes:
+      - ./reports:/app/reports
+      - ./allure-results:/app/allure-results
+    command: npx playwright test tests/api/ --reporter=html,list
+    networks:
+      - qa-network
+
+  # ── Security tests only ────────────────────────────────────────
+  qa-security:
+    build: .
+    container_name: qa-security-tests
+    environment:
+      - BASE_URL=${BASE_URL:-https://opensource-demo.orangehrmlive.com}
+      - CI=true
+    volumes:
+      - ./reports:/app/reports
+      - ./test-results:/app/test-results
+    command: npx playwright test tests/security/ --reporter=html,list
+    networks:
+      - qa-network
+
+  # ── Newman (Postman collection runner) ─────────────────────────
+  qa-newman:
+    image: postman/newman:alpine
+    container_name: qa-newman
+    volumes:
+      - ./postman:/etc/newman
+      - ./reports:/reports
+    command: >
+      run /etc/newman/orangehrm-collection.json
+      --environment /etc/newman/environment.json
+      --reporters cli,htmlextra
+      --reporter-htmlextra-export /reports/newman-api-report.html
+      --reporter-htmlextra-title "OrangeHRM API Test Report"
+      --reporter-htmlextra-browserTitle "API Tests"
+      --timeout-request 10000
+      --delay-request 200
+    networks:
+      - qa-network
+
+  # ── Allure report server ───────────────────────────────────────
+  allure-report:
+    image: frankescobar/allure-docker-service
+    container_name: allure-server
+    environment:
+      - CHECK_RESULTS_EVERY_SECONDS=3
+      - KEEP_HISTORY=20
+    ports:
+      - "5050:5050"
+    volumes:
+      - ./allure-results:/app/allure-results
+      - ./allure-report:/app/default-reports
+    networks:
+      - qa-network
+
+networks:
+  qa-network:
+    driver: bridge

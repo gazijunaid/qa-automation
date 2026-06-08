@@ -1,0 +1,47 @@
+{
+  "admin": {
+    "username": "Admin",
+    "password": "admin123"
+  },
+  "invalidUser": {
+    "username": "invalid_user",
+    "password": "WrongPass@999"
+  },
+  "newEmployee": {
+    "firstName": "Junaid",
+    "middleName": "QA",
+    "lastName": "Automation",
+    "employeeId": "AUTO001"
+  },
+  "updatedEmployee": {
+    "firstName": "Junaid",
+    "middleName": "Updated",
+    "lastName": "Gazi"
+  },
+  "newUser": {
+    "role": "Admin",
+    "status": "Enabled",
+    "firstName": "TestUser",
+    "lastName": "Automation",
+    "username": "testuser_auto",
+    "password": "Test@Pass123",
+    "confirmPassword": "Test@Pass123"
+  },
+  "searchKeywords": {
+    "validEmployee": "Admin",
+    "invalidEmployee": "ZZZNOMATCH999"
+  },
+  "sqlInjectionPayloads": [
+    "' OR '1'='1",
+    "' OR 1=1 --",
+    "admin'--",
+    "' DROP TABLE users; --",
+    "1' OR '1' = '1"
+  ],
+  "xssPayloads": [
+    "<script>alert('XSS')</script>",
+    "<img src=x onerror=alert('XSS')>",
+    "javascript:alert('XSS')",
+    "<svg onload=alert('XSS')>"
+  ]
+}
